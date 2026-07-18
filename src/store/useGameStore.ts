@@ -10,7 +10,7 @@ interface StoreState {
   mySessionId: string | null;
   roomId: string | null;
   hostSessionId: string | null;
-  phase: 'idle' | 'waiting' | 'playing';
+  phase: 'idle' | 'waiting' | 'starting' | 'playing';
   createRoom: (name: string) => Promise<void>;
   joinRoom: (name: string, roomId: string) => Promise<void>;
   startGame: () => void;

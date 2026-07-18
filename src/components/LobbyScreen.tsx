@@ -13,7 +13,7 @@ export default function LobbyScreen() {
   const createRoom = useGameStore((s) => s.createRoom);
   const joinRoom = useGameStore((s) => s.joinRoom);
 
-  const handleCreate = async (e: React.FormEvent) => {
+  const handleCreate = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (!name.trim() || creatingRoom) return;
     setError('');
@@ -27,7 +27,7 @@ export default function LobbyScreen() {
     }
   };
 
-  const handleJoin = async (e: React.FormEvent) => {
+  const handleJoin = async (e: React.MouseEvent) => {
     e.preventDefault();
     if (!name.trim() || !roomCode.trim() || joiningRoom) return;
     setError('');

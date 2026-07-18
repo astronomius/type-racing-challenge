@@ -8,6 +8,7 @@ vi.mock('../../store/useGameStore', () => ({ useGameStore: vi.fn() }));
 vi.mock('../../components/LobbyScreen', () => ({ default: () => <div>LobbyScreen</div> }));
 vi.mock('../../components/WaitingRoom', () => ({ default: () => <div>WaitingRoom</div> }));
 vi.mock('../../components/RaceScreen', () => ({ default: () => <div>RaceScreen</div> }));
+vi.mock('../../components/CountDownScreen', () => ({ default: () => <div>CountDownScreen</div> }));
 
 function mockPhase(phase: string) {
   (useGameStore as unknown as ReturnType<typeof vi.fn>).mockImplementation((sel: any) =>
@@ -40,5 +41,15 @@ describe('Home page routing', () => {
     expect(screen.getByText('RaceScreen')).not.toBeNull();
     expect(screen.queryByText('LobbyScreen')).toBeNull();
     expect(screen.queryByText('WaitingRoom')).toBeNull();
+    expect(screen.queryByText('CountDownScreen')).toBeNull();
+  });
+
+  it('renders CountDownScreen when phase is "starting"', () => {
+    mockPhase('starting');
+    render(<Home />);
+    expect(screen.getByText('CountDownScreen')).not.toBeNull();
+    expect(screen.queryByText('LobbyScreen')).toBeNull();
+    expect(screen.queryByText('WaitingRoom')).toBeNull();
+    expect(screen.queryByText('RaceScreen')).toBeNull();
   });
 });

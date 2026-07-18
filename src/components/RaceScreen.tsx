@@ -56,14 +56,14 @@ export default function RaceScreen() {
       {/* Top Header & Timer */}
       <div className="w-full max-w-5xl flex justify-between items-center mb-8">
         <div className="flex items-center gap-4">
-          <button 
+          <button
             onClick={disconnect}
             className="px-6 py-2 rounded-full bg-white/10 hover:bg-rose-500/80 text-white font-medium transition-all backdrop-blur-md shadow-lg flex items-center gap-2 border border-white/10 hover:border-rose-400/50"
           >
             Leave Game
           </button>
         </div>
-        
+
         <div className="flex items-center gap-3 bg-white/5 backdrop-blur-xl px-6 py-3 rounded-full border border-white/10 shadow-2xl">
           <div className="w-3 h-3 rounded-full bg-cyan-400 animate-pulse" />
           <span className="text-xl font-bold text-cyan-50 font-mono">{timeLeft}s remaining</span>
@@ -72,15 +72,15 @@ export default function RaceScreen() {
 
       {/* Main Race Area */}
       <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-3 gap-8">
-        
+
         {/* Typing Area (Left Col - takes up 2/3) */}
         <div className="lg:col-span-2 space-y-6">
           <div className="relative group p-8 md:p-12 rounded-[2rem] bg-white/5 backdrop-blur-xl border border-white/10 shadow-[0_8px_32px_0_rgba(31,38,135,0.2)] transition-all duration-500 hover:bg-white/10">
             {/* Decorative glows */}
             <div className="absolute -top-10 -left-10 w-40 h-40 bg-fuchsia-500/20 rounded-full blur-[80px] pointer-events-none" />
             <div className="absolute -bottom-10 -right-10 w-40 h-40 bg-cyan-500/20 rounded-full blur-[80px] pointer-events-none" />
-            
-            <div 
+
+            <div
               className="text-2xl md:text-3xl leading-relaxed font-medium tracking-wide break-words relative z-10 font-[Roboto]"
               onClick={() => inputRef.current?.focus()}
             >
@@ -91,9 +91,9 @@ export default function RaceScreen() {
               ))}
             </div>
 
-            <input 
+            <input
               ref={inputRef}
-              type="text" 
+              type="text"
               value={typed}
               onChange={handleChange}
               disabled={me?.finished || timeLeft === 0}
@@ -134,41 +134,40 @@ export default function RaceScreen() {
               <div className="w-2 h-6 bg-gradient-to-b from-fuchsia-500 to-indigo-500 rounded-full" />
               Live Leaderboard
             </h3>
-            
+
             <div className="space-y-4">
               {Object.entries(players)
                 .sort(([, a], [, b]) => b.wpm - a.wpm)
                 .map(([id, p]) => (
-                <div 
-                  key={id} 
-                  className={`relative overflow-hidden p-4 rounded-2xl flex items-center justify-between border transition-all duration-300 ${
-                    id === mySessionId 
-                      ? 'bg-gradient-to-r from-indigo-500/20 to-fuchsia-500/20 border-fuchsia-500/30 shadow-[0_0_15px_rgba(217,70,239,0.15)]' 
-                      : 'bg-white/5 border-white/5 hover:bg-white/10'
-                  }`}
-                >
-                  {/* Progress Bar Background */}
-                  <div 
-                    className="absolute inset-0 bg-gradient-to-r from-emerald-500/10 to-transparent pointer-events-none transition-all duration-300 ease-out" 
-                    style={{ width: `${Math.min(100, (p.typed.length / sentence.length) * 100)}%` }} 
-                  />
-                  
-                  <div className="relative z-10 flex flex-col">
-                    <span className="font-bold text-white flex items-center gap-2">
-                      {p.name}
-                      {id === mySessionId && <span className="text-xs px-2 py-0.5 bg-fuchsia-500/30 text-fuchsia-200 rounded-full">You</span>}
-                    </span>
-                    <span className="text-sm text-white/50">{p.accuracy}% acc</span>
+                  <div
+                    key={id}
+                    className={`relative overflow-hidden p-4 rounded-2xl flex items-center justify-between border transition-all duration-300 ${id === mySessionId
+                        ? 'bg-gradient-to-r from-indigo-500/20 to-fuchsia-500/20 border-fuchsia-500/30 shadow-[0_0_15px_rgba(217,70,239,0.15)]'
+                        : 'bg-white/5 border-white/5 hover:bg-white/10'
+                      }`}
+                  >
+                    {/* Progress Bar Background */}
+                    <div
+                      className="absolute inset-0 bg-gradient-to-r from-emerald-500/10 to-transparent pointer-events-none transition-all duration-300 ease-out"
+                      style={{ width: `${Math.min(100, (p.typed.length / sentence.length) * 100)}%` }}
+                    />
+
+                    <div className="relative z-10 flex flex-col">
+                      <span className="font-bold text-white flex items-center gap-2">
+                        {p.name}
+                        {id === mySessionId && <span className="text-xs px-2 py-0.5 bg-fuchsia-500/30 text-fuchsia-200 rounded-full">You</span>}
+                      </span>
+                      <span className="text-sm text-white/50">{p.accuracy}% acc</span>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col items-end">
+                      <span className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-br from-white to-white/50">
+                        {p.wpm}
+                      </span>
+                      <span className="text-xs text-white/40 font-bold uppercase tracking-wider">WPM</span>
+                    </div>
                   </div>
-                  
-                  <div className="relative z-10 flex flex-col items-end">
-                    <span className="text-2xl font-black bg-clip-text text-transparent bg-gradient-to-br from-white to-white/50">
-                      {p.wpm}
-                    </span>
-                    <span className="text-xs text-white/40 font-bold uppercase tracking-wider">WPM</span>
-                  </div>
-                </div>
-              ))}
+                ))}
             </div>
           </div>
         </div>

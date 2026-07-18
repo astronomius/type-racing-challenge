@@ -22,7 +22,7 @@ describe('GameRoom: host-controlled start', () => {
 
   beforeEach(async () => {
     mockQuotable();
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers();
 
     // @ts-expect-error prisma mocks
     vi.spyOn(prisma.player, 'findUnique').mockResolvedValue(null);
@@ -89,8 +89,8 @@ describe('GameRoom: host-controlled start', () => {
     const alice = createDummyClient('alice-session');
     room.onJoin(alice, { name: 'Alice' });
     await triggerMessage('start', alice, {});
-    // Give startRound() time to resolve
-    await new Promise(r => setTimeout(r, 10));
+    // wait for playing phase
+    await vi.advanceTimersByTimeAsync(5010);
 
     expect(room.state.phase).toBe('playing');
 
@@ -105,7 +105,7 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(alice, { name: 'Alice' });
 
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
     expect(room.state.phase).toBe('playing');
   });
@@ -116,7 +116,7 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(alice, { name: 'Alice' });
 
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
     expect(global.fetch).toHaveBeenCalledTimes(5);
     expect(room.state.sentence).toBe('one quote one quote one quote one quote one quote');
@@ -130,9 +130,9 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(alice, { name: 'Alice' });
 
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
-    expect(room.state.endsAt).toBe(now + 60_000);
+    expect(room.state.endsAt).toBe(now + 65_000);
   });
 
   it('non-host sending "start" does not change phase', async () => {
@@ -142,7 +142,7 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(bob, { name: 'Bob' });
 
     await triggerMessage('start', bob, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
     expect(room.state.phase).toBe('waiting');
   });
@@ -157,7 +157,7 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(alice, { name: 'Alice' });
 
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
     expect(room.state.phase).toBe('playing');
 
     // Simulate some typing stats before the timer expires
@@ -168,8 +168,8 @@ describe('GameRoom: host-controlled start', () => {
     }
 
     // Advance time past the round
-    vi.setSystemTime(now + 61_000);
-    await new Promise(r => setTimeout(r, 1050));
+    vi.setSystemTime(now + 66_000); // 5000 starting + 60000 playing + 1000 buffer
+    await vi.advanceTimersByTimeAsync(61050);
 
     expect(room.state.phase).toBe('waiting');
     
@@ -180,7 +180,7 @@ describe('GameRoom: host-controlled start', () => {
 
     // Host starts a new game
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
     // Stats should be cleanly reset
     const playingPlayer = room.state.players.get('alice-session');
@@ -200,7 +200,7 @@ describe('GameRoom: host-controlled start', () => {
     room.onJoin(alice, { name: 'Alice' });
 
     await triggerMessage('start', alice, {});
-    await new Promise(r => setTimeout(r, 10));
+    await vi.advanceTimersByTimeAsync(5010);
 
     expect(room.state.sentence.length).toBeGreaterThan(0);
     expect(room.state.phase).toBe('playing');

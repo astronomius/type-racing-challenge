@@ -68,11 +68,10 @@ export default function WaitingRoom() {
             {sortedPlayers.map(([id, p]) => (
               <div
                 key={id}
-                className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${
-                  id === mySessionId
-                    ? 'bg-fuchsia-500/10 border-fuchsia-500/30'
-                    : 'bg-white/5 border-white/5'
-                }`}
+                className={`flex items-center gap-3 px-4 py-3 rounded-xl border transition-all ${id === mySessionId
+                  ? 'bg-fuchsia-500/10 border-fuchsia-500/30'
+                  : 'bg-white/5 border-white/5'
+                  }`}
               >
                 {id === hostSessionId && (
                   <span title="Host" className="text-yellow-400 text-lg">👑</span>
@@ -81,7 +80,7 @@ export default function WaitingRoom() {
                 {id === mySessionId && (
                   <span className="text-xs px-2 py-0.5 bg-fuchsia-500/30 text-fuchsia-200 rounded-full">You</span>
                 )}
-                
+
                 {p.wpm > 0 && (
                   <div className="ml-auto flex gap-3 text-sm">
                     <span className="text-emerald-400 font-bold bg-emerald-400/10 px-2 py-1 rounded-md">{p.wpm} WPM</span>

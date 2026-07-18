@@ -16,6 +16,7 @@ function pickFallback(): string {
 
 export class GameRoom extends Room<GameState> {
   private timer!: ReturnType<typeof setInterval>;
+  private startingTimer!: ReturnType<typeof setTimeout>;
 
   async onCreate() {
     this.setState(new GameState());
@@ -24,10 +25,14 @@ export class GameRoom extends Room<GameState> {
     this.onMessage("start", async (client) => {
       // Only host can start
       if (client.sessionId !== this.state.hostSessionId) return;
-      // Ignore if already playing
-      if (this.state.phase === "playing") return;
+      // Ignore if already playing or starting
+      if (this.state.phase === "playing" || this.state.phase === "starting") return;
 
-      await this.startRound();
+      this.state.phase = "starting";
+
+      this.startingTimer = setTimeout(async () => {
+        await this.startRound();
+      }, 5000);
     });
 
     this.onMessage("type", async (client, message) => {
@@ -93,6 +98,7 @@ export class GameRoom extends Room<GameState> {
 
   onDispose() {
     clearInterval(this.timer);
+    clearTimeout(this.startingTimer);
   }
 
   private async startRound() {

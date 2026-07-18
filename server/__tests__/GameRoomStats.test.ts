@@ -20,7 +20,7 @@ describe('GameRoom: Player Join, Typing & Stats', () => {
       }
       return originalFetch(input, init);
     });
-    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.useFakeTimers();
     // @ts-expect-error type mismatches due to Prisma internals in tests
     vi.spyOn(prisma.player, 'upsert').mockImplementation(async () => ({} as any));
     // @ts-expect-error
@@ -77,6 +77,11 @@ describe('GameRoom: Player Join, Typing & Stats', () => {
     const start = Date.now();
     vi.setSystemTime(start + 2000); // 2 seconds later
     
+    // Manually trigger start to populate sentence
+    const startHandler = (room as any).messageHandlers['start'];
+    await startHandler(client, {});
+    await vi.advanceTimersByTimeAsync(5010);
+    
     // Manually trigger type message
     const handler = (room as any).messageHandlers['type'];
     await handler(client, { typed: 'Hello world' });
@@ -92,12 +97,20 @@ describe('GameRoom: Player Join, Typing & Stats', () => {
     const client = createDummyClient('charlie-123');
     room.onJoin(client, { name: 'Charlie' });
 
-    const sentence = "Hello world this is a typing test.";
+    const singleQuote = "Hello world this is a typing test.";
+    const sentence = Array(5).fill(singleQuote).join(" ");
+    
+    // Manually trigger start to populate sentence
+    const startHandler = (room as any).messageHandlers['start'];
+    await startHandler(client, {});
+    await vi.advanceTimersByTimeAsync(5010);
     
     const handler = (room as any).messageHandlers['type'];
     await handler(client, { typed: sentence });
     
     const p = room.state.players.get('charlie-123')!;
+    console.log("Expected:", sentence);
+    console.log("Actual:", room.state.sentence);
     expect(p.finished).toBe(true);
     expect(prisma.player.create).toHaveBeenCalled();
   });
