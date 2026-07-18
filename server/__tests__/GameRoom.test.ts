@@ -1,109 +1,208 @@
-import { describe, it, expect, beforeAll, afterAll, vi, beforeEach, afterEach } from 'vitest';
-import { ColyseusTestServer, boot } from '@colyseus/testing';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GameRoom } from '../rooms/GameRoom';
-import { Server } from '@colyseus/core';
-import { WebSocketTransport } from '@colyseus/ws-transport';
+import { prisma } from '../lib/prisma';
 
-describe('GameRoom: Round Timer & Sentence Rotation', () => {
-  let colyseus: ColyseusTestServer;
+const originalFetch = global.fetch;
 
-  beforeAll(async () => {
-    const server = new Server({
-      transport: new WebSocketTransport()
-    });
-    server.define('game', GameRoom);
-    colyseus = await boot(server);
+function mockQuotable(content = 'A quote from the API.') {
+  global.fetch = vi.fn(async (input: any) => {
+    if (String(input).includes('quotable.io')) {
+      return { ok: true, json: async () => ({ content }) } as any;
+    }
+    return originalFetch(input);
   });
+}
 
-  afterAll(async () => {
-    await colyseus.shutdown();
-  });
+function createDummyClient(sessionId: string) {
+  return { sessionId, send: vi.fn(), leave: vi.fn(), error: vi.fn() } as any;
+}
 
-  const originalFetch = global.fetch;
+describe('GameRoom: host-controlled start', () => {
+  let room: GameRoom;
 
-  beforeEach(() => {
-    global.fetch = vi.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      if (url.includes('quotable.io')) {
-        return {
-          ok: true,
-          json: async () => ({ content: "The quick brown fox jumps over the lazy dog." })
-        } as any;
-      }
-      return originalFetch(input, init);
-    });
+  beforeEach(async () => {
+    mockQuotable();
     vi.useFakeTimers({ toFake: ['Date'] });
+
+    // @ts-expect-error prisma mocks
+    vi.spyOn(prisma.player, 'findUnique').mockResolvedValue(null);
+    // @ts-expect-error prisma mocks
+    vi.spyOn(prisma.player, 'create').mockResolvedValue({} as any);
+    // @ts-expect-error prisma mocks
+    vi.spyOn(prisma.player, 'update').mockResolvedValue({} as any);
+
+    room = new GameRoom();
+    room.broadcast = vi.fn();
+    (room as any).clock = { start: vi.fn(), stop: vi.fn(), setInterval: vi.fn(), setTimeout: vi.fn(), clear: vi.fn() };
+
+    // Capture onMessage handlers
+    (room as any).messageHandlers = {};
+    room.onMessage = vi.fn((type, handler) => {
+      (room as any).messageHandlers[type] = handler;
+      return room as any;
+    });
+
+    await room.onCreate();
   });
 
-  afterEach(async () => {
+  afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
-    await colyseus.cleanup();
+    room.onDispose();
   });
 
-  it('fetches an initial sentence on room create', async () => {
-    const mockSentence = "The quick brown fox jumps over the lazy dog.";
+  const triggerMessage = (type: string, client: any, payload: any) => {
+    const handler = (room as any).messageHandlers[type];
+    return handler?.(client, payload);
+  };
 
-    const now = 1000000;
+  // --- Phase on create ---
+
+  it('room starts in "waiting" phase', () => {
+    expect(room.state.phase).toBe('waiting');
+  });
+
+  it('does NOT fetch a quote on room creation', () => {
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  // --- Host assignment ---
+
+  it('first player to join becomes host', () => {
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+    expect(room.state.hostSessionId).toBe('alice-session');
+  });
+
+  it('second player is not the host', () => {
+    const alice = createDummyClient('alice-session');
+    const bob = createDummyClient('bob-session');
+    room.onJoin(alice, { name: 'Alice' });
+    room.onJoin(bob, { name: 'Bob' });
+    expect(room.state.hostSessionId).toBe('alice-session');
+    expect(room.state.hostSessionId).not.toBe('bob-session');
+  });
+
+  // --- Late-join guard ---
+
+  it('player joining during "playing" phase throws', async () => {
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+    await triggerMessage('start', alice, {});
+    // Give startRound() time to resolve
+    await new Promise(r => setTimeout(r, 10));
+
+    expect(room.state.phase).toBe('playing');
+
+    const latePlayer = createDummyClient('late-session');
+    expect(() => room.onJoin(latePlayer, { name: 'Late' })).toThrow();
+  });
+
+  // --- Start message ---
+
+  it('host sending "start" transitions phase to "playing"', async () => {
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+
+    expect(room.state.phase).toBe('playing');
+  });
+
+  it('host sending "start" fetches 5 quotes and concatenates them', async () => {
+    mockQuotable('one quote');
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+
+    expect(global.fetch).toHaveBeenCalledTimes(5);
+    expect(room.state.sentence).toBe('one quote one quote one quote one quote one quote');
+  });
+
+  it('host sending "start" sets endsAt ~60 seconds from now', async () => {
+    const now = 1_000_000;
     vi.setSystemTime(now);
 
-    const room = await colyseus.createRoom('game', {});
-    await room.waitForNextPatch();
-    
-    expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('api.quotable.io/random'));
-    expect(room.state.sentence).toBe(mockSentence);
-    
-    // endsAt should be ~60 seconds from now
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+
     expect(room.state.endsAt).toBe(now + 60_000);
   });
 
-  it('rotates sentence and emits round:new on timeout', async () => {
-    let callCount = 0;
-    global.fetch = vi.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      if (url.includes('quotable.io')) {
-        callCount++;
-        return {
-          ok: true,
-          json: async () => ({ content: `Sentence ${callCount}` })
-        } as any;
-      }
-      return originalFetch(input, init);
-    });
+  it('non-host sending "start" does not change phase', async () => {
+    const alice = createDummyClient('alice-session');
+    const bob = createDummyClient('bob-session');
+    room.onJoin(alice, { name: 'Alice' });
+    room.onJoin(bob, { name: 'Bob' });
 
-    const room = await colyseus.createRoom('game', {});
-    const client = await colyseus.connectTo(room);
-    
-    // Give it a moment to init
-    await room.waitForNextPatch();
-    expect(room.state.sentence).toBe('Sentence 1');
+    await triggerMessage('start', bob, {});
+    await new Promise(r => setTimeout(r, 10));
 
-    // Spy on client messages
-    const roundNewSpy = vi.fn();
-    client.onMessage('round:new', roundNewSpy);
-
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(Date.now() + 61_000);
-    // Wait for the next real 1s interval to fire and then patch
-    await new Promise(r => setTimeout(r, 1050));
-    await room.waitForNextPatch();
-
-    expect(room.state.sentence).toBe('Sentence 2');
-    expect(roundNewSpy).toHaveBeenCalled();
+    expect(room.state.phase).toBe('waiting');
   });
 
+  // --- Phase resets after timer ---
+
+  it('phase returns to "waiting" when timer expires', async () => {
+    const now = 1_000_000;
+    vi.setSystemTime(now);
+
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+    expect(room.state.phase).toBe('playing');
+
+    // Simulate some typing stats before the timer expires
+    const player = room.state.players.get('alice-session');
+    if (player) {
+      player.wpm = 100;
+      player.accuracy = 95;
+    }
+
+    // Advance time past the round
+    vi.setSystemTime(now + 61_000);
+    await new Promise(r => setTimeout(r, 1050));
+
+    expect(room.state.phase).toBe('waiting');
+    
+    // WPM and Accuracy should be preserved in waiting state
+    const waitingPlayer = room.state.players.get('alice-session');
+    expect(waitingPlayer?.wpm).toBe(100);
+    expect(waitingPlayer?.accuracy).toBe(95);
+
+    // Host starts a new game
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+
+    // Stats should be cleanly reset
+    const playingPlayer = room.state.players.get('alice-session');
+    expect(playingPlayer?.wpm).toBe(0);
+    expect(playingPlayer?.accuracy).toBe(0);
+  });
+
+  // --- Fallback sentences ---
+
   it('falls back gracefully if API is unreachable', async () => {
-    global.fetch = vi.fn(async (input: any, init?: any) => {
-      const url = String(input);
-      if (url.includes('quotable.io')) {
-        return Promise.reject(new Error("Network offline"));
-      }
-      return originalFetch(input, init);
+    global.fetch = vi.fn(async (input: any) => {
+      if (String(input).includes('quotable.io')) return Promise.reject(new Error('offline'));
+      return originalFetch(input);
     });
 
-    const room = await colyseus.createRoom('game', {});
-    await room.waitForNextPatch();
-    
-    expect(room.state.sentence).toBe("The quick brown fox jumps over the lazy dog.");
+    const alice = createDummyClient('alice-session');
+    room.onJoin(alice, { name: 'Alice' });
+
+    await triggerMessage('start', alice, {});
+    await new Promise(r => setTimeout(r, 10));
+
+    expect(room.state.sentence.length).toBeGreaterThan(0);
+    expect(room.state.phase).toBe('playing');
   });
 });

@@ -20,7 +20,30 @@ describe('Colyseus Schema Types', () => {
     const player = new PlayerState();
     player.name = 'Alice';
     state.players.set('client-id-123', player);
-    
+
     expect(state.players.get('client-id-123')?.name).toBe('Alice');
+  });
+
+  // Ticket 01 — new lifecycle fields
+  it('GameState.phase defaults to "waiting"', () => {
+    const state = new GameState();
+    expect(state.phase).toBe('waiting');
+  });
+
+  it('GameState.hostSessionId defaults to empty string', () => {
+    const state = new GameState();
+    expect(state.hostSessionId).toBe('');
+  });
+
+  it('GameState.phase can be set to "playing"', () => {
+    const state = new GameState();
+    state.phase = 'playing';
+    expect(state.phase).toBe('playing');
+  });
+
+  it('GameState.hostSessionId can be set to a session ID', () => {
+    const state = new GameState();
+    state.hostSessionId = 'abc123';
+    expect(state.hostSessionId).toBe('abc123');
   });
 });

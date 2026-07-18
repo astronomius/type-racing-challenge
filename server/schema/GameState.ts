@@ -9,6 +9,8 @@ export class PlayerState extends Schema {
 }
 
 export class GameState extends Schema {
+  @type("string") phase: string = "waiting";
+  @type("string") hostSessionId: string = "";
   @type("string") sentence: string = "";
   @type("number") endsAt: number = 0;
   @type({ map: PlayerState }) players = new MapSchema<PlayerState>();
